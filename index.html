@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>영업1팀 경영주 안내문</title>
+<title>GS25 안내문 공유</title>
 <meta name="theme-color" content="#0b5fd1">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="안내문">
+<meta name="apple-mobile-web-app-title" content="GS25 안내문">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <style>
   :root{
@@ -228,6 +228,7 @@ async function run(fn, ...args){
 let POSTS = [];
 const state = { ym: '', week: 0, cat: '전체', q: '' };
 const blobCache = new Map();
+const blobReady = new Map();
 const $ = s => document.querySelector(s);
 const store = {
   get(k){ try{ return localStorage.getItem(k) || ''; }catch(e){ return ''; } },
@@ -280,7 +281,9 @@ function getBlob(imageId){
     const p = run('getImageData', imageId).then(d => {
       const bin = atob(d.b64); const u8 = new Uint8Array(bin.length);
       for(let i=0;i<bin.length;i++) u8[i] = bin.charCodeAt(i);
-      return new File([u8], d.name || 'image.jpg', { type: d.mime || 'image/jpeg' });
+      const f = new File([u8], d.name || 'image.jpg', { type: d.mime || 'image/jpeg' });
+      blobReady.set(imageId, f);
+      return f;
     });
     p.catch(() => blobCache.delete(imageId));
     blobCache.set(imageId, p);
@@ -295,8 +298,7 @@ const io = 'IntersectionObserver' in window ? new IntersectionObserver(ents => {
 const UA = navigator.userAgent;
 const IS_MOBILE = /Android|iPhone|iPad|iPod/i.test(UA);
 const IS_IOS = /iPhone|iPad|iPod/i.test(UA);
-let shareBlocked = !navigator.share ||
-  !!(document.featurePolicy && document.featurePolicy.allowsFeature && !document.featurePolicy.allowsFeature('web-share'));
+let shareBlocked = !navigator.share; // 실제로 막혀 있으면 누를 때 확인해서 문구 방식으로 바뀜
 const smsHref = text => 'sms:' + (IS_IOS ? '&' : '?') + 'body=' + encodeURIComponent(text || '');
 async function copyText(text){
   try { await navigator.clipboard.writeText(text); return true; }
@@ -314,15 +316,22 @@ async function sendPost(p, btn){
     toast(ok ? '이 기기는 바로 보내기가 안 돼서 문구만 복사했어요. 이미지는 [이미지 저장]으로 받아주세요.' : '문구를 길게 눌러 복사해 주세요.');
     return;
   }
+  const ids = idsOf(p);
+  // 이미지가 아직 안 받아졌으면 여기서 기다리지 않음 (기다리다 5초 넘기면 크롬이 공유창을 막음)
+  if(ids.some(id => !blobReady.has(id))){
+    const label = btn.querySelector('span'); const orig = label.textContent;
+    btn.disabled = true; label.textContent = '이미지 불러오는 중…';
+    try{
+      await Promise.all(ids.map(getBlob));
+      toast('이미지 준비가 끝났어요. 한 번 더 눌러주세요.');
+    }catch(e){
+      toast('이미지를 불러오지 못했어요. [이미지 저장]으로 받아서 첨부해 주세요.');
+    }finally{ label.textContent = orig; btn.disabled = false; }
+    return;
+  }
   btn.disabled = true;
   try{
-    const ids = idsOf(p);
-    let files = [];
-    if(ids.length){
-      const cached = ids.map(id => blobCache.get(id));
-      if(cached.some(c => !c)){ ids.forEach(id => getBlob(id).catch(()=>{})); toast('이미지 준비 중이에요. 잠시 후 한 번 더 눌러주세요.'); return; }
-      files = (await Promise.all(cached)).filter(Boolean);
-    }
+    const files = ids.map(id => blobReady.get(id)).filter(Boolean);
     const data = { text: p.text };
     if(files.length && navigator.canShare && navigator.canShare({ files })) data.files = files;
     await navigator.share(data);
@@ -610,8 +619,9 @@ $('#fmUp').onsubmit = async e => {
       const post = norm(res.post);
       post.localUrls = imgs.map(im => URL.createObjectURL(im.blob));
       imgs.forEach((im, i) => {
-        if(post.imageIds[i]) blobCache.set(post.imageIds[i], Promise.resolve(
-          new File([im.blob], 'image' + (i+1) + '.' + (im.type === 'image/png' ? 'png' : 'jpg'), { type: im.type })));
+        if(!post.imageIds[i]) return;
+        const f = new File([im.blob], 'image' + (i+1) + '.' + (im.type === 'image/png' ? 'png' : 'jpg'), { type: im.type });
+        blobReady.set(post.imageIds[i], f); blobCache.set(post.imageIds[i], Promise.resolve(f));
       });
       POSTS.push(post); render();
     } else {

@@ -1,5 +1,5 @@
 // 앱 설치용 최소 서비스워커: 화면 파일은 항상 최신을 먼저 받고, 안 되면 저장본 사용
-const CACHE = 'notice-v1';
+const CACHE = 'notice-v2';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

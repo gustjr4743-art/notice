@@ -114,6 +114,9 @@
   .thumbs img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:4px;display:block;background:#eee}
   .dlg-f{padding:12px 18px 16px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end}
   .err{color:#c92a2a;font-size:13px;min-height:1em}
+  .bytes{margin-top:-6px;text-align:right;font-size:12px;color:var(--sub)}
+  .bytes.over{color:#c92a2a;font-weight:700}
+  textarea.over{border-color:#c92a2a}
 
   #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);opacity:0;
     background:#16202f;color:#fff;padding:10px 16px;border-radius:8px;font-size:14px;transition:.2s;z-index:20;
@@ -177,6 +180,7 @@
         <input type="file" id="fImg" accept="image/*" multiple hidden>
       </div>
       <label>문자 문구<textarea id="fText" placeholder="경영주님께 보낼 문구를 그대로 붙여넣으세요"></textarea></label>
+      <div class="bytes" id="byteCnt"></div>
       <label>팀 비밀번호<input type="password" id="fPass" autocomplete="off" inputmode="numeric"></label>
       <div class="err" id="upErr"></div>
     </div>
@@ -238,6 +242,17 @@ const store = {
 /* ---------- 유틸 ---------- */
 const pad = n => String(n).padStart(2,'0');
 const ymOf = p => p.year + '-' + pad(p.month);
+const MMS_MAX = 2000; // 장문 문자(MMS) 한도: 한글 2바이트, 영문·숫자·기호 1바이트
+const msgBytes = s => { let n = 0; for(const ch of String(s || '').replace(/\r\n/g, '\n')) n += ch.codePointAt(0) <= 0x7f ? 1 : 2; return n; };
+function updateBytes(){
+  const n = msgBytes($('#fText').value), over = n > MMS_MAX;
+  const left = MMS_MAX - n;
+  $('#byteCnt').textContent = n.toLocaleString() + ' / ' + MMS_MAX.toLocaleString() + '바이트 · ' +
+    (over ? '문자 한도 초과 (한글 약 ' + Math.ceil(-left / 2) + '자 줄여주세요)' : '한글 약 ' + Math.floor(left / 2) + '자 더 가능');
+  $('#byteCnt').classList.toggle('over', over);
+  $('#fText').classList.toggle('over', over);
+  return !over;
+}
 function weekOfMonth(d){
   const first = new Date(d.getFullYear(), d.getMonth(), 1);
   const offset = (first.getDay() + 6) % 7; // 월요일 시작
@@ -546,12 +561,13 @@ function openUp(){
   const cs = $('#fCat'); cs.replaceChildren();
   CONFIG.categories.forEach(c => { const o = el('option', null, c); o.value = c; cs.appendChild(o); });
   if(state.cat !== '전체') cs.value = state.cat;
-  $('#fTitle').value = ''; $('#fText').value = ''; $('#upErr').textContent = '';
+  $('#fTitle').value = ''; $('#fText').value = ''; $('#upErr').textContent = ''; updateBytes();
   $('#fAuthor').value = store.get('author'); $('#fPass').value = store.get('pass');
   pickedFiles = []; $('#fImg').value = ''; $('#dropPrev').replaceChildren(); $('#dropTxt').textContent = '눌러서 이미지 선택 (최대 5장)';
   $('#dlgUp').showModal();
 }
 $('#btnOpen').onclick = openUp;
+$('#fText').addEventListener('input', updateBytes);
 $('#drop').onclick = () => $('#fImg').click();
 $('#fImg').onchange = e => {
   const all = [...e.target.files].filter(f => /^image\//.test(f.type));
@@ -593,6 +609,7 @@ $('#fmUp').onsubmit = async e => {
   if(!y || !m){ err.textContent = '월을 선택해 주세요.'; return; }
   if(!$('#fTitle').value.trim()){ err.textContent = '제목을 입력해 주세요.'; return; }
   if(!$('#fText').value.trim() && !pickedFiles.length){ err.textContent = '문구나 이미지 중 하나는 넣어주세요.'; return; }
+  if(!updateBytes()){ err.textContent = '문구가 문자 한도(2,000바이트)를 넘었습니다. 줄인 뒤 올려주세요.'; $('#fText').focus(); return; }
   const btn = $('#btnSave'); btn.disabled = true; btn.textContent = '올리는 중…';
   try{
     const pass = $('#fPass').value;

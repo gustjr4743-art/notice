@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>GS25 안내문 공유</title>
+<title>GS25 공유함</title>
 <meta name="theme-color" content="#ffffff">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="GS25 안내문">
+<meta name="apple-mobile-web-app-title" content="GS25 공유함">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <style>
   :root{
@@ -44,6 +44,12 @@
     background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%236b7684' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
   .pill{height:36px;border:0;border-radius:999px;padding:0 14px;font-size:14px;font-weight:700;background:var(--blue-l);color:var(--blue)}
   .pill[hidden]{display:none}
+  .tabs{display:flex;gap:22px;margin:-4px 0 12px}
+  .tabs button{border:0;background:none;padding:6px 0 8px;font-size:17px;font-weight:700;color:var(--mute);position:relative;letter-spacing:-.02em}
+  .tabs button.on{color:var(--ink)}
+  .tabs button.on::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;border-radius:3px;background:var(--ink)}
+  body.tab-promo .filters{display:none}
+  body.tab-promo .chips{padding-top:2px}
   .search{position:relative;padding-bottom:10px}
   .search input{width:100%;height:44px;border:0;border-radius:12px;background:var(--fill);padding:0 40px 0 42px;font-size:15px;outline:none;transition:background .15s,box-shadow .15s}
   .search input::placeholder{color:var(--mute)}
@@ -115,6 +121,33 @@
   .btn[disabled]{opacity:.5;pointer-events:none}
   .btn svg{width:18px;height:18px;flex-shrink:0}
 
+  /* 홍보물 */
+  .pmedia{display:flex;justify-content:center;align-items:center;min-height:180px;max-height:360px;overflow:hidden;cursor:zoom-in;background:#eef1f5}
+  .pmedia img{display:block;width:100%;max-height:360px;object-fit:cover;object-position:top}
+  .pmedia .ext{width:92px;height:112px;border-radius:12px;font-size:20px}
+  .files{margin-top:12px;display:grid;gap:8px}
+  .file{display:flex;align-items:center;gap:10px;padding:10px;border-radius:12px;background:var(--fill)}
+  .ext{flex-shrink:0;width:40px;height:48px;border-radius:8px;display:flex;align-items:center;justify-content:center;
+    color:#fff;font-size:11px;font-weight:800;letter-spacing:.02em;background:#6b7684}
+  .ext.pdf{background:#e03131} .ext.ppt{background:#e8590c} .ext.img{background:#2b8a3e} .ext.xls{background:#087f5b} .ext.doc{background:#1c7ed6} .ext.hwp{background:#1971c2}
+  .fmeta{flex:1;min-width:0}
+  .fname{font-size:14px;font-weight:700;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .fsize{font-size:12px;color:var(--mute);margin-top:1px}
+  .fbtn{flex-shrink:0;height:36px;padding:0 12px;border-radius:10px;border:0;font-size:13px;font-weight:700;text-decoration:none;
+    display:inline-flex;align-items:center;gap:4px;background:#fff;color:var(--ink2);box-shadow:0 0 0 1px var(--line) inset}
+  .fbtn.dl{background:var(--blue);color:#fff;box-shadow:none}
+  .fbtn svg{width:15px;height:15px}
+  .desc{margin-top:10px;font-size:14px;line-height:1.6;color:var(--ink2);white-space:pre-wrap;word-break:break-all}
+  .plist{display:grid;gap:6px;margin-bottom:4px}
+  .plist:empty{display:none}
+  .prow{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink2);background:#fafbfc;border-radius:10px;padding:8px 10px}
+  .prow .fname{font-size:13px;font-weight:600}
+  .prow .fsize{margin:0}
+  .prog{height:8px;border-radius:8px;background:var(--fill);overflow:hidden}
+  .prog i{display:block;height:100%;width:0;background:var(--blue);transition:width .25s}
+  .prog-t{font-size:12px;font-weight:600;color:var(--sub);margin-top:6px}
+  .progbox[hidden]{display:none}
+
   .empty{background:var(--card);border-radius:var(--r);text-align:center;color:var(--sub);padding:48px 20px;margin-top:16px;font-size:14px}
   .empty b{display:block;color:var(--ink);font-size:17px;font-weight:800;margin-bottom:6px}
   .sk{background:var(--card);border-radius:var(--r);margin-top:16px;overflow:hidden}
@@ -177,10 +210,14 @@
     <div class="bar1">
       <div class="titlebox">
         <div class="team" id="teamName"></div>
-        <h1>안내문</h1>
+        <h1>공유함</h1>
       </div>
       <button id="btnInstall" class="pill" type="button" hidden>앱 설치</button>
       <select id="selMonth" class="month" aria-label="월 선택"></select>
+    </div>
+    <div class="tabs" id="mainTabs" role="tablist">
+      <button type="button" data-tab="notice" class="on" role="tab">안내문</button>
+      <button type="button" data-tab="promo" role="tab">홍보물</button>
     </div>
     <div class="search" id="searchBox">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
@@ -237,6 +274,37 @@
   </form>
 </dialog>
 
+<!-- 홍보물 올리기 -->
+<dialog id="dlgPromo">
+  <form id="fmPromo" method="dialog">
+    <div class="dlg-h"><b>홍보물 올리기</b><button type="button" class="x" data-close>×</button></div>
+    <div class="dlg-b">
+      <div class="row2">
+        <label>월<input type="month" id="pMonth" required></label>
+        <label>카테고리<select id="pCat"></select></label>
+      </div>
+      <label>제목<input id="pTitle" maxlength="100" required placeholder="예) 12월 갓세일 POP · 가격표"></label>
+      <div>
+        <label style="margin-bottom:6px">파일 (PDF·PPT·이미지 등, 파일당 100MB까지)</label>
+        <div class="drop" id="pDrop"><div id="pDropTxt">눌러서 파일 선택 (여러 개 가능)</div></div>
+        <input type="file" id="pFiles" multiple hidden>
+      </div>
+      <div class="plist" id="pList"></div>
+      <label>설명 (선택)<textarea id="pDesc" maxlength="1000" style="min-height:80px" placeholder="출력 용지, 부착 위치 등 필요한 내용"></textarea></label>
+      <div class="row2">
+        <label>등록자<input id="pAuthor" maxlength="20" placeholder="이름"></label>
+        <label>팀 비밀번호<input type="password" id="pPass" autocomplete="off" inputmode="numeric"></label>
+      </div>
+      <div class="progbox" id="pProgBox" hidden><div class="prog"><i id="pProg"></i></div><div class="prog-t" id="pProgT"></div></div>
+      <div class="err" id="pErr"></div>
+    </div>
+    <div class="dlg-f">
+      <button type="button" class="btn" data-close>취소</button>
+      <button type="submit" class="btn primary" id="pSave">올리기</button>
+    </div>
+  </form>
+</dialog>
+
 <!-- 삭제 -->
 <dialog id="dlgDel">
   <form id="fmDel" method="dialog">
@@ -257,7 +325,7 @@
 
 <script>
 const API_URL = 'https://script.google.com/macros/s/AKfycbxpJej0GEis9EmWYTNkPaZEKhNMPOwmeTgKDlwwuUHADd2j-btYWfewhCdA9h26cQmQ/exec';
-let CONFIG = { teamName: '영업1팀 경영주 안내문', categories: [] };
+let CONFIG = { teamName: 'GS25 영업1팀', categories: [] };
 
 /* ---------- 서버 호출 (구글 시트·드라이브) ---------- */
 const HAS_GAS = /^https?:$/.test(location.protocol);
@@ -276,7 +344,9 @@ async function run(fn, ...args){
 
 /* ---------- 상태 ---------- */
 let POSTS = [];
-const state = { ym: '', week: 0, cat: '전체', q: '' };
+let PROMOS = [];
+const state = { ym: '', week: 0, cat: '전체', q: '', tab: 'notice' };
+const DATA = () => state.tab === 'promo' ? PROMOS : POSTS;
 const blobCache = new Map();
 const blobReady = new Map();
 const $ = s => document.querySelector(s);
@@ -444,7 +514,7 @@ async function sendPost(p, btn, mode){
 /* ---------- 필터 ---------- */
 function months(){
   const now = new Date();
-  const set = new Set(POSTS.map(ymOf));
+  const set = new Set(DATA().map(ymOf));
   set.add(now.getFullYear() + '-' + pad(now.getMonth()+1));
   return [...set].sort().reverse();
 }
@@ -457,6 +527,7 @@ function renderFilters(){
   sel.value = state.ym;
 
   const weeks = [...new Set(POSTS.filter(p => ymOf(p) === state.ym).map(p => p.week))].sort((a,b)=>a-b);
+  if(!months().includes(state.ym)) state.ym = months()[0];
   if(state.week && !weeks.includes(state.week)) state.week = 0;
   const seg = $('#weekSeg'); seg.replaceChildren();
   [0, ...weeks].forEach(w => {
@@ -580,10 +651,13 @@ function card(p){
 }
 
 function matches(p, words){
-  const hay = [p.title, p.text, p.author, p.category].join(' ').toLowerCase();
+  const hay = [p.title, p.text, p.desc, p.author, p.category, ...(p.files || []).map(f => f.name)].join(' ').toLowerCase();
   return words.every(w => hay.includes(w));
 }
 function render(){
+  document.body.classList.toggle('tab-promo', state.tab === 'promo');
+  document.querySelectorAll('#mainTabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === state.tab));
+  if(state.tab === 'promo') return renderPromos();
   renderFilters();
   const list = $('#list'); list.replaceChildren();
   const words = state.q.toLowerCase().split(/\s+/).filter(Boolean);
@@ -609,7 +683,7 @@ function render(){
       e.appendChild(document.createTextNode('다른 단어로 찾아보거나 카테고리를 [전체]로 바꿔보세요.'));
     } else {
       e.appendChild(el('b', null, '등록된 안내문이 없습니다'));
-      e.appendChild(document.createTextNode('오른쪽 위 [안내문 올리기]로 첫 안내문을 등록해 주세요.'));
+      e.appendChild(document.createTextNode('오른쪽 아래 [올리기]로 첫 안내문을 등록해 주세요.'));
     }
     list.appendChild(e); return;
   }
@@ -633,15 +707,16 @@ async function load(keepYm){
   }, 10000);
   try{
     const d = await run('init');
-    if(d && d.config){ CONFIG = d.config; $('#teamName').textContent = CONFIG.teamName; document.title = CONFIG.teamName; }
+    if(d && d.config){ CONFIG = d.config; $('#teamName').textContent = CONFIG.teamName; }
     POSTS = ((d && d.posts) || []).map(norm);
+    PROMOS = (d && d.promos) || [];
   }catch(e){
     clearTimeout(timer);
     $('#list').replaceChildren(Object.assign(el('div','empty'), { textContent:'목록을 불러오지 못했습니다. 새로고침해 주세요.' }));
     return;
   }
   clearTimeout(timer);
-  if(!keepYm || !state.ym) state.ym = months().find(ym => POSTS.some(p => ymOf(p) === ym)) || months()[0];
+  if(!keepYm || !state.ym) state.ym = months().find(ym => DATA().some(p => ymOf(p) === ym)) || months()[0];
   render();
 }
 
@@ -661,7 +736,7 @@ function openUp(){
   pickedFiles = []; $('#fImg').value = ''; $('#dropPrev').replaceChildren(); $('#dropTxt').textContent = '눌러서 이미지 선택 (최대 5장)';
   $('#dlgUp').showModal();
 }
-$('#btnOpen').onclick = openUp;
+$('#btnOpen').onclick = () => state.tab === 'promo' ? openPromoUp() : openUp();
 $('#fText').addEventListener('input', updateBytes);
 $('#drop').onclick = () => $('#fImg').click();
 $('#fImg').onchange = e => {
@@ -746,15 +821,15 @@ $('#fmUp').onsubmit = async e => {
 
 /* ---------- 삭제 ---------- */
 let delTarget = null;
-function openDel(p){
-  delTarget = p; $('#delName').textContent = p.title; $('#delErr').textContent = '';
+function openDel(p, kind){
+  delTarget = p; delTarget._kind = kind || 'notice'; $('#delName').textContent = p.title; $('#delErr').textContent = '';
   $('#dPass').value = store.get('pass'); $('#dlgDel').showModal();
 }
 $('#fmDel').onsubmit = async e => {
   e.preventDefault();
   const btn = $('#btnDel'); btn.disabled = true;
   try{
-    await run('deletePost', delTarget.id, $('#dPass').value);
+    await run(delTarget._kind === 'promo' ? 'deletePromo' : 'deletePost', delTarget.id, $('#dPass').value);
     $('#dlgDel').close(); toast('삭제했어요.'); await load(true);
   }catch(ex){
     $('#delErr').textContent = (ex && ex.message) ? ex.message.replace(/^Error:\s*/, '') : '삭제에 실패했습니다.';
@@ -772,6 +847,183 @@ $('#q').addEventListener('keydown', e => { if(e.key === 'Enter') e.target.blur()
 $('#qClr').onclick = () => { $('#q').value = ''; $('#searchBox').classList.remove('has'); state.q = ''; render(); };
 $('#selMonth').onchange = e => { state.ym = e.target.value; state.week = 0; render(); };
 
+/* ---------- 홍보물 ---------- */
+const PROMO_MAX = 100 * 1024 * 1024;
+const viewUrl = id => 'https://drive.google.com/file/d/' + encodeURIComponent(id) + '/view';
+function extInfo(f){
+  const n = String(f.name || '').toLowerCase(), m = String(f.mime || '');
+  const e = (n.match(/\.([a-z0-9]+)$/) || [])[1] || '';
+  if(e === 'pdf' || m.includes('pdf')) return ['PDF', 'pdf'];
+  if(/^pptx?$|^key$/.test(e) || m.includes('presentation')) return ['PPT', 'ppt'];
+  if(/^(png|jpe?g|gif|webp|heic|bmp)$/.test(e) || m.startsWith('image/')) return ['IMG', 'img'];
+  if(/^(xlsx?|csv)$/.test(e) || m.includes('sheet')) return ['XLS', 'xls'];
+  if(/^docx?$/.test(e) || m.includes('wordprocessing')) return ['DOC', 'doc'];
+  if(e === 'hwp' || e === 'hwpx') return ['HWP', 'hwp'];
+  return [(e || 'FILE').slice(0, 4).toUpperCase(), ''];
+}
+function fmtSize(b){
+  b = Number(b) || 0;
+  if(b >= 1048576) return (b / 1048576).toFixed(b >= 10485760 ? 0 : 1) + 'MB';
+  if(b >= 1024) return Math.round(b / 1024) + 'KB';
+  return b + 'B';
+}
+const ICON_DL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M4 17v3h16v-3"/></svg>';
+function promoCard(p){
+  const c = el('article', 'card');
+  const files = p.files || [];
+  const tag = el('span', 'tag', p.category); tag.style.background = catColor(p.category);
+  const first = files[0];
+  if(first){
+    const w = el('div', 'media pmedia');
+    const [label, cls] = extInfo(first);
+    const ph = el('div', 'ext ' + cls, label);
+    const img = el('img'); img.loading = 'lazy'; img.alt = ''; img.style.display = 'none';
+    let retried = false;
+    img.onload = () => { img.style.display = ''; ph.remove(); };
+    img.onerror = () => { if(!retried){ retried = true; setTimeout(() => { img.src = thumbUrl(first.id, 800) + '&r=' + Date.now(); }, 4000); } };
+    img.src = thumbUrl(first.id, 800);
+    w.onclick = () => window.open(viewUrl(first.id), '_blank');
+    w.append(ph, img, tag); c.appendChild(w);
+  }
+  const body = el('div', 'body');
+  if(!first) body.appendChild(tag);
+  body.appendChild(el('h3', null, p.title));
+  const meta = el('div', 'meta');
+  const name = String(p.author || '').trim();
+  if(name) meta.append(el('span', 'avatar', name.length > 2 ? name.slice(-2) : name), el('span', null, name));
+  const d = new Date(p.createdAt);
+  if(!isNaN(d)){ if(name) meta.appendChild(el('span', null, '·')); meta.appendChild(el('span', null, (d.getMonth()+1) + '월 ' + d.getDate() + '일')); }
+  meta.appendChild(el('span', null, '· 파일 ' + files.length + '개'));
+  const del = el('button', 'del', '삭제'); del.type = 'button'; del.onclick = () => openDel(p, 'promo');
+  meta.appendChild(del); body.appendChild(meta);
+  if(p.desc && p.desc.trim()) body.appendChild(el('div', 'desc', p.desc));
+  const list = el('div', 'files');
+  files.forEach(f => {
+    const [label, cls] = extInfo(f);
+    const row = el('div', 'file');
+    const info = el('div', 'fmeta'); info.append(el('div', 'fname', f.name), el('div', 'fsize', label + ' · ' + fmtSize(f.size)));
+    const v = el('a', 'fbtn', '보기'); v.href = viewUrl(f.id); v.target = '_blank'; v.rel = 'noopener';
+    const g = el('a', 'fbtn dl'); g.href = dlUrl(f.id); g.target = '_blank'; g.rel = 'noopener'; g.innerHTML = ICON_DL + '<span>받기</span>';
+    row.append(el('div', 'ext ' + cls, label), info, v, g); list.appendChild(row);
+  });
+  body.appendChild(list);
+  const pad = el('div'); pad.style.height = '16px';
+  c.append(body, pad);
+  return c;
+}
+function renderPromos(){
+  renderFilters();
+  const list = $('#list'); list.replaceChildren();
+  const words = state.q.toLowerCase().split(/\s+/).filter(Boolean);
+  const searching = words.length > 0;
+  const rows = PROMOS
+    .filter(p => searching ? matches(p, words) : ymOf(p) === state.ym)
+    .filter(p => state.cat === '전체' || p.category === state.cat)
+    .sort((a,b) => (b.year*100 + b.month) - (a.year*100 + a.month) || String(b.createdAt).localeCompare(String(a.createdAt)));
+  const g = el('div', 'group-h');
+  g.appendChild(el('b', null, searching ? '검색 결과' : Number(state.ym.split('-')[1]) + '월 홍보물'));
+  g.appendChild(el('span', null, rows.length + '건' + (state.cat !== '전체' ? ' · ' + state.cat : '')));
+  list.appendChild(g);
+  if(!rows.length){
+    const e = el('div', 'empty');
+    e.appendChild(el('b', null, searching ? '검색 결과가 없습니다' : '등록된 홍보물이 없습니다'));
+    e.appendChild(document.createTextNode(searching ? '다른 단어로 찾아보거나 카테고리를 [전체]로 바꿔보세요.' : '오른쪽 아래 [올리기]로 PDF·PPT·이미지를 올려주세요.'));
+    list.appendChild(e); return;
+  }
+  rows.forEach(p => list.appendChild(promoCard(p)));
+}
+
+let promoFiles = [];
+function openPromoUp(){
+  const now = new Date();
+  $('#pMonth').value = state.ym || (now.getFullYear() + '-' + pad(now.getMonth()+1));
+  const cs = $('#pCat'); cs.replaceChildren();
+  CONFIG.categories.forEach(c => { const o = el('option', null, c); o.value = c; cs.appendChild(o); });
+  if(state.cat !== '전체') cs.value = state.cat;
+  $('#pTitle').value = ''; $('#pDesc').value = ''; $('#pErr').textContent = '';
+  $('#pAuthor').value = store.get('author'); $('#pPass').value = store.get('pass');
+  promoFiles = []; $('#pFiles').value = ''; renderPickList();
+  $('#pProgBox').hidden = true; $('#pProg').style.width = '0';
+  $('#dlgPromo').showModal();
+}
+function renderPickList(){
+  const box = $('#pList'); box.replaceChildren();
+  promoFiles.forEach(f => {
+    const [label, cls] = extInfo({ name: f.name, mime: f.type });
+    const r = el('div', 'prow'); const info = el('div', 'fmeta');
+    info.append(el('div', 'fname', f.name), el('div', 'fsize', fmtSize(f.size) + (f.size > PROMO_MAX ? ' · 100MB 초과' : '')));
+    const x = el('div', 'ext ' + cls, label); x.style.cssText = 'width:32px;height:38px;font-size:9px';
+    r.append(x, info); if(f.size > PROMO_MAX) r.style.boxShadow = '0 0 0 1.5px #f04452 inset';
+    box.appendChild(r);
+  });
+  const total = promoFiles.reduce((s, f) => s + f.size, 0);
+  $('#pDropTxt').textContent = promoFiles.length ? promoFiles.length + '개 · ' + fmtSize(total) + ' · 다시 누르면 새로 고르기' : '눌러서 파일 선택 (여러 개 가능)';
+}
+$('#pDrop').onclick = () => $('#pFiles').click();
+$('#pFiles').onchange = e => { promoFiles = [...e.target.files].slice(0, 10); renderPickList(); };
+const guessMime = n => ({ pdf:'application/pdf', ppt:'application/vnd.ms-powerpoint',
+  pptx:'application/vnd.openxmlformats-officedocument.presentationml.presentation', xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  xls:'application/vnd.ms-excel', hwp:'application/x-hwp', jpg:'image/jpeg', jpeg:'image/jpeg', png:'image/png' })[(String(n).toLowerCase().match(/\.([a-z0-9]+)$/) || [])[1]] || 'application/octet-stream';
+async function uploadBig(file, pass, onBytes){
+  const st = await run('promoStart', pass, file.name, file.type || guessMime(file.name), file.size);
+  let off = 0, res = null;
+  while(off < file.size){
+    const part = file.slice(off, Math.min(off + st.chunk, file.size));
+    const b64 = await readB64(part);
+    let tries = 0;
+    for(;;){
+      try{ res = await run('promoChunk', pass, st.uploadId, off, b64); break; }
+      catch(e){ if(++tries >= 3 || /시간이 지났|비밀번호/.test(e.message)) throw e; await new Promise(r => setTimeout(r, 1500 * tries)); }
+    }
+    off += part.size; onBytes(off);
+  }
+  if(!res || !res.done) throw new Error('업로드가 끝나지 않았습니다. 다시 올려주세요.');
+  return res.id;
+}
+$('#fmPromo').onsubmit = async e => {
+  e.preventDefault();
+  const err = $('#pErr'); err.textContent = '';
+  const [y, m] = ($('#pMonth').value || '').split('-').map(Number);
+  if(!y || !m){ err.textContent = '월을 선택해 주세요.'; return; }
+  if(!$('#pTitle').value.trim()){ err.textContent = '제목을 입력해 주세요.'; return; }
+  if(!promoFiles.length){ err.textContent = '파일을 선택해 주세요.'; return; }
+  if(promoFiles.some(f => f.size > PROMO_MAX)){ err.textContent = '100MB가 넘는 파일이 있어요. PDF로 저장하거나 나눠서 올려주세요.'; return; }
+  if(promoFiles.some(f => !f.size)){ err.textContent = '빈 파일이 있어요.'; return; }
+  const btn = $('#pSave'); btn.disabled = true;
+  const total = promoFiles.reduce((s, f) => s + f.size, 0);
+  let doneBytes = 0;
+  const show = (cur, i) => {
+    const pct = Math.min(100, Math.round((doneBytes + cur) / total * 100));
+    $('#pProg').style.width = pct + '%';
+    $('#pProgT').textContent = '파일 ' + (i+1) + '/' + promoFiles.length + ' 올리는 중 · ' + pct + '% (' + fmtSize(doneBytes + cur) + ' / ' + fmtSize(total) + ')';
+  };
+  $('#pProgBox').hidden = false; btn.textContent = '올리는 중…';
+  try{
+    const pass = $('#pPass').value, ids = [];
+    for(let i = 0; i < promoFiles.length; i++){
+      show(0, i);
+      ids.push(await uploadBig(promoFiles[i], pass, n => show(n, i)));
+      doneBytes += promoFiles[i].size;
+    }
+    $('#pProgT').textContent = '마무리하는 중…';
+    const res = await run('createPromo', { year: y, month: m, category: $('#pCat').value, title: $('#pTitle').value,
+      desc: $('#pDesc').value, author: $('#pAuthor').value, passcode: pass, fileIds: ids });
+    store.set('author', $('#pAuthor').value); store.set('pass', pass);
+    $('#dlgPromo').close(); toast('홍보물을 올렸어요.');
+    state.ym = y + '-' + pad(m);
+    if(res && res.promo){ PROMOS.push(res.promo); render(); } else await load(true);
+  }catch(ex){
+    err.textContent = (ex && ex.message) ? ex.message.replace(/^Error:\s*/, '') : '올리기에 실패했습니다.';
+  }finally{ btn.disabled = false; btn.textContent = '올리기'; }
+};
+document.querySelectorAll('#mainTabs button').forEach(b => b.onclick = () => {
+  if(state.tab === b.dataset.tab) return;
+  state.tab = b.dataset.tab; store.set('tab', state.tab);
+  state.ym = months().find(ym => DATA().some(p => ymOf(p) === ym)) || months()[0];
+  state.week = 0; render(); window.scrollTo(0, 0);
+});
+if(store.get('tab') === 'promo') state.tab = 'promo';
+
 /* ---------- 미리보기용 (구글 밖에서 열었을 때만) ---------- */
 const MOCK = (() => {
   if(HAS_GAS) return {};
@@ -785,6 +1037,12 @@ const MOCK = (() => {
     `<text x="400" y="320" fill="rgba(255,255,255,.85)" font-size="34" font-family="sans-serif" text-anchor="middle">${sub}</text>` +
     [0,1,2,3].map(i => `<rect x="${70 + (i%2)*340}" y="${400 + Math.floor(i/2)*270}" width="320" height="250" rx="22" fill="#fff" opacity=".95"/><rect x="${95 + (i%2)*340}" y="${425 + Math.floor(i/2)*270}" width="130" height="130" rx="14" fill="${c1}" opacity=".18"/><rect x="${240 + (i%2)*340}" y="${440 + Math.floor(i/2)*270}" width="125" height="22" rx="6" fill="#333" opacity=".75"/><rect x="${240 + (i%2)*340}" y="${475 + Math.floor(i/2)*270}" width="90" height="16" rx="5" fill="#999"/><text x="${360 + (i%2)*340}" y="${615 + Math.floor(i/2)*270}" fill="#e03131" font-size="40" font-weight="900" font-family="sans-serif" text-anchor="end">${['3,800','4,500','2,900','3,400'][i]}원</text>`).join('') +
     `</svg>`);
+  let promos = [
+    { id:'p1', createdAt:'2026-12-15T02:00:00Z', year:2026, month:12, category:'정기행사·갓세일', title:'12월 갓세일 POP · 가격표', author:'권혁준', desc:'A4 가로로 출력해서 행사 매대에 부착 부탁드립니다.',
+      files:[{ id:'pf1', name:'12월_갓세일_POP.pdf', size: 34600000, mime:'application/pdf' }, { id:'pf2', name:'12월_갓세일_가격표.pptx', size: 58200000, mime:'application/vnd.openxmlformats-officedocument.presentationml.presentation' }] },
+    { id:'p2', createdAt:'2026-12-10T02:00:00Z', year:2026, month:12, category:'사전예약', title:'크리스마스 케이크 사전예약 포스터', author:'신지영', desc:'',
+      files:[{ id:'pf3', name:'케이크_사전예약_포스터.jpg', size: 4200000, mime:'image/jpeg' }] }
+  ];
   let data = [
     { id:'1', createdAt:'2026-12-14T01:00:00Z', year:2026, month:12, week:3, category:'FF', title:'12월 3주차 FF 신상품 발주 안내', author:'전현석', imageIds:['m1','m1b','m1c'],
       imageUrls:[poster('#173a7a','#0b1d40','12월 3주차','FF 신상품','발주 안내'), poster('#1f4e3d','#0c2219','12월 3주차','도시락 신상','2+1 행사'), poster('#5b2a86','#26103c','12월 3주차','주먹밥 신상','발주장려금')],
@@ -798,7 +1056,11 @@ const MOCK = (() => {
   ];
   return {
     getPosts: async () => JSON.parse(JSON.stringify(data)),
-    init: async () => ({ config: { teamName: '영업1팀 경영주 안내문', categories: ['FF','신상품','정기행사·갓세일','프레시위크','사전예약','메이저데이','프로모션','점포공지','기타'] }, posts: JSON.parse(JSON.stringify(data)) }),
+    promoStart: async (pw, n, mi, sz) => { if(pw !== '1234') throw new Error('팀 비밀번호가 맞지 않습니다.'); window.__lastSize = sz; return { uploadId: 'u' + Math.random(), chunk: 8 * 1024 * 1024 }; },
+    promoChunk: async (pw, u, off, b64) => { await new Promise(r => setTimeout(r, 150)); const n = atob(b64).length; window.__chunks = (window.__chunks || 0) + 1; return (off + n) >= (window.__lastSize || 0) ? { done: true, id: 'f' + Math.random().toString(36).slice(2) } : { done: false }; },
+    createPromo: async p => { const pr = { id: 'p' + Date.now(), createdAt: new Date().toISOString(), year: p.year, month: p.month, category: p.category, title: p.title, desc: p.desc, author: p.author, files: p.fileIds.map((id, i) => ({ id, name: 'upload' + (i+1) + '.pdf', size: 30000000, mime: 'application/pdf' })) }; promos.push(pr); return { ok: true, promo: JSON.parse(JSON.stringify(pr)) }; },
+    deletePromo: async id => { promos = promos.filter(x => x.id !== id); return { ok: true }; },
+    init: async () => ({ config: { teamName: 'GS25 영업1팀', categories: ['FF','신상품','정기행사·갓세일','프레시위크','사전예약','메이저데이','프로모션','점포공지','기타'] }, posts: JSON.parse(JSON.stringify(data)), promos: JSON.parse(JSON.stringify(promos)) }),
     getImageData: async () => { throw new Error('mock'); },
     uploadImage: async () => 'mockimg' + Math.random().toString(36).slice(2),
     uploadPost: async p => { const np = { id:String(Date.now()), createdAt:new Date().toISOString(), year:p.year, month:p.month, week:p.week, category:p.category, title:p.title, text:p.text, author:p.author, imageIds:p.imageIds||[] }; data.push(np); return {ok:true, post: JSON.parse(JSON.stringify(np))}; },

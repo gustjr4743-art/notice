@@ -27,6 +27,10 @@
 
   /* 상단 */
   .appbar{background:#fff;padding-top:env(safe-area-inset-top)}
+  .inapp{background:#fff7d1;color:#5c4a00;font-size:13px;font-weight:600;line-height:1.45;padding:10px 16px;display:flex;gap:10px;align-items:center}
+  .inapp[hidden]{display:none}
+  .inapp span{flex:1}
+  .inapp button{flex-shrink:0;border:0;border-radius:999px;background:#191f28;color:#fff;font-size:13px;font-weight:700;height:32px;padding:0 12px}
   .stick{position:sticky;top:0;z-index:5;background:rgba(255,255,255,.94);padding-top:2px;
     -webkit-backdrop-filter:saturate(180%) blur(16px);backdrop-filter:saturate(180%) blur(16px);
     border-bottom:1px solid transparent;transition:border-color .2s,box-shadow .2s}
@@ -164,6 +168,10 @@
 </head>
 <body>
 
+<div class="inapp" id="inapp" hidden>
+  <span>카카오톡 안에서 열려서 보내기 기능이 제한돼요. 크롬(아이폰은 사파리)에서 열어주세요.</span>
+  <button type="button" id="btnExternal">다른 브라우저로 열기</button>
+</div>
 <header class="appbar">
   <div class="wrap">
     <div class="bar1">
@@ -354,6 +362,9 @@ const UA = navigator.userAgent;
 const IS_MOBILE = /Android|iPhone|iPad|iPod/i.test(UA);
 const IS_IOS = /iPhone|iPad|iPod/i.test(UA);
 let shareBlocked = !navigator.share; // 실제로 막혀 있으면 누를 때 확인해서 문구 방식으로 바뀜
+const IN_KAKAO = /KAKAOTALK/i.test(UA);
+const openExternal = () => { location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href); };
+const openKakaoApp = () => { location.href = 'kakaotalk://launch'; };
 const smsHref = text => 'sms:' + (IS_IOS ? '&' : '?') + 'body=' + encodeURIComponent(text || '');
 async function copyText(text){
   try { await navigator.clipboard.writeText(text); return true; }
@@ -377,6 +388,10 @@ async function sendPost(p, btn, mode){
   const kakao = mode === 'kakao';
   if(!navigator.share){
     const ok = await copyText(p.text);
+    if(ok && kakao && IS_MOBILE && !IN_KAKAO){
+      toast('문구를 복사했어요. 카톡에서 채팅방에 붙여넣고, 이미지는 [이미지 저장]으로 받아 첨부해 주세요.');
+      setTimeout(openKakaoApp, 300); return;
+    }
     toast(!ok ? '문구를 길게 눌러 복사해 주세요.' : kakao
       ? '문구를 복사했어요. 카톡에 붙여넣고, 이미지는 [이미지 저장]으로 받아 첨부해 주세요.'
       : '이 기기는 바로 보내기가 안 돼서 문구만 복사했어요. 이미지는 [이미지 저장]으로 받아주세요.');
@@ -536,8 +551,11 @@ function card(p){
     send.onclick = () => { if(ids.length) toast('받는 사람을 고르고, 이미지는 갤러리에서 첨부해 주세요.'); };
     talk = el('button', 'btn kakao'); talk.type = 'button';
     talk.innerHTML = ICON.talk + '<span>카톡용 문구 복사</span>';
-    talk.onclick = async () => toast(await copyText(p.text)
-      ? '문구를 복사했어요. 카톡에 붙여넣고, 이미지는 [이미지 저장]으로 받아 첨부해 주세요.' : '문구를 길게 눌러 복사해 주세요.');
+    talk.onclick = async () => {
+      const ok = await copyText(p.text);
+      toast(ok ? '문구를 복사했어요. 카톡에서 채팅방에 붙여넣고, 이미지는 [이미지 저장]으로 받아 첨부해 주세요.' : '문구를 길게 눌러 복사해 주세요.');
+      if(ok && !IN_KAKAO) setTimeout(openKakaoApp, 300);
+    };
   } else {
     send = el('button', 'btn primary'); send.type = 'button';
     send.innerHTML = ICON.sms + '<span>문자로 보내기</span>';
@@ -790,6 +808,11 @@ const MOCK = (() => {
 
 $('#teamName').textContent = CONFIG.teamName;
 window.addEventListener('scroll', () => { const s = $('#stick'); s.classList.toggle('scrolled', s.getBoundingClientRect().top <= 0 && scrollY > 10); }, { passive: true });
+if(IN_KAKAO){
+  $('#inapp').hidden = false;
+  $('#btnExternal').onclick = openExternal;
+  try{ if(!sessionStorage.getItem('extTried')){ sessionStorage.setItem('extTried', '1'); openExternal(); } }catch(e){ openExternal(); }
+}
 load();
 
 /* ---------- 앱 설치 ---------- */

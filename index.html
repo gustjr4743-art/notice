@@ -35,8 +35,9 @@
     -webkit-backdrop-filter:saturate(180%) blur(16px);backdrop-filter:saturate(180%) blur(16px);
     border-bottom:1px solid transparent;transition:border-color .2s,box-shadow .2s}
   .stick.scrolled{border-bottom-color:var(--line);padding-top:max(2px, env(safe-area-inset-top))}
-  .bar1{display:flex;align-items:flex-end;gap:8px;padding-top:16px;padding-bottom:14px}
-  .titlebox{flex:1;min-width:0}
+  .bar1{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px;padding-top:16px;padding-bottom:14px}
+  .titlebox{flex:1 0 auto;min-width:0}
+  .ctrls{display:flex;align-items:center;gap:8px;margin-left:auto;flex-wrap:wrap;justify-content:flex-end}
   .team{font-size:13px;font-weight:600;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   h1{margin:1px 0 0;font-size:26px;font-weight:800;letter-spacing:-.035em;line-height:1.2}
   .month{-webkit-appearance:none;appearance:none;border:0;height:36px;border-radius:999px;padding:0 32px 0 14px;
@@ -50,11 +51,17 @@
   .tabs button.on::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;border-radius:3px;background:var(--ink)}
   body.tab-promo .filters, body.tab-promo .chips{display:none}
   body.tab-promo .stick{padding-bottom:4px}
-  .bell{width:36px;height:36px;flex-shrink:0;border:0;border-radius:999px;background:var(--fill);color:var(--sub);display:grid;place-items:center;padding:0;position:relative}
-  .bell svg{width:19px;height:19px}
-  .bell.on{background:var(--blue-l);color:var(--blue)}
+  .bell{height:36px;flex-shrink:0;border:0;border-radius:999px;background:var(--fill);color:var(--ink2);display:flex;align-items:center;gap:4px;padding:0 12px 0 9px;font-size:13px;font-weight:700;white-space:nowrap;
+    transition:background-color .2s,color .2s,transform .12s,box-shadow .2s}
+  .bell svg{width:18px;height:18px;flex-shrink:0;transform-origin:50% 15%}
+  .bell:active{transform:scale(.92)}
+  .bell.on{background:var(--blue);color:#fff;box-shadow:0 3px 10px rgba(49,130,246,.35)}
+  .bell.arm{background:#fff0f0;color:#e03131;box-shadow:inset 0 0 0 1.5px #ffc9c9}
+  .bell.busy{background:var(--blue-l);color:var(--blue)}
+  .bell.busy svg{animation:bellRing .9s ease-in-out infinite}
+  .bell.just svg{animation:bellRing .7s ease-in-out 2}
+  @keyframes bellRing{0%,100%{transform:rotate(0)}20%{transform:rotate(-18deg)}40%{transform:rotate(15deg)}60%{transform:rotate(-9deg)}80%{transform:rotate(5deg)}}
   .bell[hidden]{display:none}
-  .bell:disabled{opacity:.5}
   .card.flash{box-shadow:0 0 0 2.5px var(--blue);transition:box-shadow .4s}
   .search{position:relative;padding-bottom:10px}
   .search input{width:100%;height:44px;border:0;border-radius:12px;background:var(--fill);padding:0 40px 0 42px;font-size:15px;outline:none;transition:background .15s,box-shadow .15s}
@@ -222,9 +229,11 @@
         <div class="team" id="teamName"></div>
         <h1>공유함</h1>
       </div>
-      <button id="btnInstall" class="pill" type="button" hidden>앱 설치</button>
-      <button id="btnBell" class="bell" type="button" aria-label="알림 받기" hidden></button>
-      <select id="selMonth" class="month" aria-label="월 선택"></select>
+      <div class="ctrls">
+        <button id="btnInstall" class="pill" type="button" hidden>앱 설치</button>
+        <button id="btnBell" class="bell" type="button" aria-label="알림 받기" hidden></button>
+        <select id="selMonth" class="month" aria-label="월 선택"></select>
+      </div>
     </div>
     <div class="tabs" id="mainTabs" role="tablist">
       <button type="button" data-tab="notice" class="on" role="tab">안내문</button>
@@ -1255,18 +1264,21 @@ async function getPushToken(){
   return (await fbMessaging()).getToken({ vapidKey: FB_VAPID, serviceWorkerRegistration: reg });
 }
 const deviceName = () => IS_IOS ? 'iPhone' : /Android/i.test(UA) ? 'Android' : 'PC';
-function bellUI(){
+function bellUI(label){
   const b = $('#btnBell'), on = pushOn();
-  b.classList.toggle('on', on);
-  b.innerHTML = on ? BELL_ON : BELL_OFF;
-  b.setAttribute('aria-label', on ? '알림 켜짐' : '알림 받기');
-  b.title = on ? '알림 켜짐' : '새 글 알림 받기';
+  b.classList.toggle('on', on && !label);
+  const text = label || (on ? '알림 ON' : '알림 받기');
+  b.innerHTML = (on ? BELL_ON : BELL_OFF) + '<span>' + text + '</span>';
+  b.setAttribute('aria-label', text);
+  b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  b.title = on ? '알림 켜짐 (끄려면 두 번 누르기)' : '새 글 알림 받기';
 }
 async function turnOnPush(){
   if(IS_IOS && !IS_STANDALONE){ toast('아이폰은 사파리 공유 버튼 → [홈 화면에 추가] 후, 홈 화면 아이콘으로 열어서 켜주세요.', 6000); return; }
   if(!PUSH_OK){ toast('이 브라우저는 알림을 지원하지 않아요. 크롬에서 열어주세요.', 4000); return; }
   if(Notification.permission === 'denied'){ toast('알림이 차단돼 있어요. 휴대폰 설정 → 알림에서 이 앱(사이트)을 허용해 주세요.', 5000); return; }
   const b = $('#btnBell'); b.disabled = true;
+  b.classList.add('busy'); bellUI('켜는 중…');
   try{
     const perm = await Notification.requestPermission();
     if(perm !== 'granted'){ toast('알림을 허용해야 받을 수 있어요.'); return; }
@@ -1275,9 +1287,10 @@ async function turnOnPush(){
     await run('subscribe', token, store.get('author'), deviceName());
     store.set('pushToken', token);
     toast('알림을 켰어요. 팀원이 새 글을 올리면 알려드릴게요.', 3000);
+    b.classList.add('just'); setTimeout(() => b.classList.remove('just'), 1500);
   }catch(e){
     toast((e && e.message) ? e.message.replace(/^.*?:\s*(?=[가-힣])/, '') : '알림 등록에 실패했어요.', 4000);
-  }finally{ b.disabled = false; bellUI(); }
+  }finally{ b.disabled = false; b.classList.remove('busy'); bellUI(); }
 }
 async function turnOffPush(){
   const t = store.get('pushToken');
@@ -1286,11 +1299,15 @@ async function turnOffPush(){
   try{ await (await fbMessaging()).deleteToken(); }catch(e){}
   toast('알림을 껐어요.');
 }
-let offArmed = 0;
+let offArmed = 0, armTimer = 0;
 $('#btnBell').onclick = () => {
+  const b = $('#btnBell');
   if(!pushOn()) return turnOnPush();
-  if(Date.now() - offArmed < 3000){ offArmed = 0; return turnOffPush(); }
-  offArmed = Date.now(); toast('알림 켜져 있어요. 끄려면 한 번 더 누르세요.', 3000);
+  clearTimeout(armTimer);
+  if(Date.now() - offArmed < 3000){ offArmed = 0; b.classList.remove('arm'); return turnOffPush(); }
+  offArmed = Date.now(); b.classList.add('arm'); bellUI('끌까요?');
+  toast('알림이 켜져 있어요. 끄려면 한 번 더 누르세요.', 3000);
+  armTimer = setTimeout(() => { b.classList.remove('arm'); bellUI(); }, 3000);
 };
 if(!IN_KAKAO){ $('#btnBell').hidden = false; bellUI(); }
 // 켜둔 기기는 들어올 때마다 등록 정보를 갱신 (토큰이 바뀌는 경우 대비)

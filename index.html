@@ -48,8 +48,12 @@
   .tabs button{border:0;background:none;padding:6px 0 8px;font-size:17px;font-weight:700;color:var(--mute);position:relative;letter-spacing:-.02em}
   .tabs button.on{color:var(--ink)}
   .tabs button.on::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;border-radius:3px;background:var(--ink)}
-  body.tab-promo .filters{display:none}
-  body.tab-promo .chips{padding-top:2px}
+  .bell{width:36px;height:36px;flex-shrink:0;border:0;border-radius:999px;background:var(--fill);color:var(--sub);display:grid;place-items:center;padding:0;position:relative}
+  .bell svg{width:19px;height:19px}
+  .bell.on{background:var(--blue-l);color:var(--blue)}
+  .bell[hidden]{display:none}
+  .bell:disabled{opacity:.5}
+  .card.flash{box-shadow:0 0 0 2.5px var(--blue);transition:box-shadow .4s}
   .search{position:relative;padding-bottom:10px}
   .search input{width:100%;height:44px;border:0;border-radius:12px;background:var(--fill);padding:0 40px 0 42px;font-size:15px;outline:none;transition:background .15s,box-shadow .15s}
   .search input::placeholder{color:var(--mute)}
@@ -213,6 +217,7 @@
         <h1>공유함</h1>
       </div>
       <button id="btnInstall" class="pill" type="button" hidden>앱 설치</button>
+      <button id="btnBell" class="bell" type="button" aria-label="알림 받기" hidden></button>
       <select id="selMonth" class="month" aria-label="월 선택"></select>
     </div>
     <div class="tabs" id="mainTabs" role="tablist">
@@ -281,8 +286,9 @@
     <div class="dlg-b">
       <div class="row2">
         <label>월<input type="month" id="pMonth" required></label>
-        <label>카테고리<select id="pCat"></select></label>
+        <label>주차<select id="pWeek"></select></label>
       </div>
+      <label>카테고리<select id="pCat"></select></label>
       <label>제목<input id="pTitle" maxlength="100" required placeholder="예) 12월 갓세일 POP · 가격표"></label>
       <div>
         <label style="margin-bottom:6px">파일 (PDF·PPT·이미지 등, 파일당 100MB까지)</label>
@@ -380,9 +386,9 @@ function el(tag, cls, text){
   if(text != null) e.textContent = text;
   return e;
 }
-function toast(msg){
+function toast(msg, ms){
   const t = $('#toast'); t.textContent = msg; t.classList.add('show');
-  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 2200);
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), ms || 2200);
 }
 const PALETTE = ['#d9480f','#0b5fd1','#c2255c','#2b8a3e','#7048e8','#e67700','#0c8599','#495057','#a61e4d','#5c940d'];
 function catColor(c){
@@ -526,7 +532,7 @@ function renderFilters(){
   });
   sel.value = state.ym;
 
-  const weeks = [...new Set(POSTS.filter(p => ymOf(p) === state.ym).map(p => p.week))].sort((a,b)=>a-b);
+  const weeks = [...new Set(DATA().filter(p => ymOf(p) === state.ym && p.week).map(p => p.week))].sort((a,b)=>a-b);
   if(!months().includes(state.ym)) state.ym = months()[0];
   if(state.week && !weeks.includes(state.week)) state.week = 0;
   const seg = $('#weekSeg'); seg.replaceChildren();
@@ -548,7 +554,7 @@ function renderFilters(){
 
 /* ---------- 목록 ---------- */
 function card(p){
-  const c = el('article', 'card');
+  const c = el('article', 'card'); c.dataset.id = p.id;
   const ids = idsOf(p);
   let sv = null, cur = 0;
   const tag = el('span', 'tag', p.category);
@@ -709,7 +715,7 @@ async function load(keepYm){
     const d = await run('init');
     if(d && d.config){ CONFIG = d.config; $('#teamName').textContent = CONFIG.teamName; }
     POSTS = ((d && d.posts) || []).map(norm);
-    PROMOS = (d && d.promos) || [];
+    PROMOS = ((d && d.promos) || []).map(p => (p.week = Number(p.week) || 0, p));
   }catch(e){
     clearTimeout(timer);
     $('#list').replaceChildren(Object.assign(el('div','empty'), { textContent:'목록을 불러오지 못했습니다. 새로고침해 주세요.' }));
@@ -718,6 +724,22 @@ async function load(keepYm){
   clearTimeout(timer);
   if(!keepYm || !state.ym) state.ym = months().find(ym => DATA().some(p => ymOf(p) === ym)) || months()[0];
   render();
+  openFromLink();
+}
+
+/* 알림을 눌러 들어오면 그 글로 바로 이동 */
+let OPEN_ID = new URLSearchParams(location.search).get('open');
+function openFromLink(){
+  if(!OPEN_ID) return;
+  const [kind, id] = OPEN_ID.split(':'); OPEN_ID = null;
+  try{ history.replaceState(null, '', location.pathname); }catch(e){}
+  const p = (kind === 'promo' ? PROMOS : POSTS).find(x => String(x.id) === id);
+  if(!p){ toast('삭제됐거나 찾을 수 없는 글이에요.'); return; }
+  state.tab = kind === 'promo' ? 'promo' : 'notice'; state.ym = ymOf(p); state.week = p.week || 0;
+  state.cat = '전체'; state.q = ''; $('#q').value = '';
+  render();
+  const c = document.querySelector('.card[data-id="' + CSS.escape(String(p.id)) + '"]');
+  if(c){ c.scrollIntoView({ block: 'center' }); c.classList.add('flash'); setTimeout(() => c.classList.remove('flash'), 2600); }
 }
 
 /* ---------- 등록 ---------- */
@@ -797,7 +819,7 @@ $('#fmUp').onsubmit = async e => {
     const res = await run('uploadPost', {
       year: y, month: m, week: Number($('#fWeek').value), category: $('#fCat').value,
       title: $('#fTitle').value, text: $('#fText').value, author: $('#fAuthor').value,
-      passcode: pass, imageIds
+      passcode: pass, imageIds, myToken: store.get('pushToken')
     });
     store.set('author', $('#fAuthor').value); store.set('pass', $('#fPass').value);
     state.ym = y + '-' + pad(m); state.week = Number($('#fWeek').value);
@@ -869,7 +891,7 @@ function fmtSize(b){
 }
 const ICON_DL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M4 17v3h16v-3"/></svg>';
 function promoCard(p){
-  const c = el('article', 'card');
+  const c = el('article', 'card'); c.dataset.id = p.id;
   const files = p.files || [];
   const tag = el('span', 'tag', p.category); tag.style.background = catColor(p.category);
   const first = files[0];
@@ -916,27 +938,47 @@ function renderPromos(){
   const list = $('#list'); list.replaceChildren();
   const words = state.q.toLowerCase().split(/\s+/).filter(Boolean);
   const searching = words.length > 0;
+  $('.filters').classList.toggle('dim', searching);
+  const wk = p => p.week || 9;   // 월 전체(0)는 그 달 맨 위
+  const keyOf = p => p.year * 1000 + p.month * 10 + wk(p);
   const rows = PROMOS
     .filter(p => searching ? matches(p, words) : ymOf(p) === state.ym)
+    .filter(p => searching || !state.week || !p.week || p.week === state.week)
     .filter(p => state.cat === '전체' || p.category === state.cat)
-    .sort((a,b) => (b.year*100 + b.month) - (a.year*100 + a.month) || String(b.createdAt).localeCompare(String(a.createdAt)));
-  const g = el('div', 'group-h');
-  g.appendChild(el('b', null, searching ? '검색 결과' : Number(state.ym.split('-')[1]) + '월 홍보물'));
-  g.appendChild(el('span', null, rows.length + '건' + (state.cat !== '전체' ? ' · ' + state.cat : '')));
-  list.appendChild(g);
+    .sort((a,b) => keyOf(b) - keyOf(a) || String(b.createdAt).localeCompare(String(a.createdAt)));
+  if(searching){
+    const g = el('div', 'group-h');
+    g.appendChild(el('b', null, '검색 결과'));
+    g.appendChild(el('span', null, '"' + state.q.trim() + '" · ' + rows.length + '건' + (state.cat !== '전체' ? ' · ' + state.cat : '')));
+    list.appendChild(g);
+  }
   if(!rows.length){
     const e = el('div', 'empty');
     e.appendChild(el('b', null, searching ? '검색 결과가 없습니다' : '등록된 홍보물이 없습니다'));
     e.appendChild(document.createTextNode(searching ? '다른 단어로 찾아보거나 카테고리를 [전체]로 바꿔보세요.' : '오른쪽 아래 [올리기]로 PDF·PPT·이미지를 올려주세요.'));
     list.appendChild(e); return;
   }
-  rows.forEach(p => list.appendChild(promoCard(p)));
+  let cur = null;
+  rows.forEach(p => {
+    const k = keyOf(p);
+    if(k !== cur){
+      cur = k;
+      const g = el('div', 'group-h');
+      g.appendChild(el('b', null, (searching ? p.year + '년 ' : '') + p.month + '월 ' + (p.week ? p.week + '주차' : '전체')));
+      g.appendChild(el('span', null, rows.filter(r => keyOf(r) === k).length + '건'));
+      list.appendChild(g);
+    }
+    list.appendChild(promoCard(p));
+  });
 }
 
 let promoFiles = [];
 function openPromoUp(){
   const now = new Date();
   $('#pMonth').value = state.ym || (now.getFullYear() + '-' + pad(now.getMonth()+1));
+  const pw = $('#pWeek'); pw.replaceChildren();
+  [[0, '월 전체'], ...[1,2,3,4,5,6].map(i => [i, i + '주차'])].forEach(([v, t]) => { const o = el('option', null, t); o.value = v; pw.appendChild(o); });
+  pw.value = state.week || 0;
   const cs = $('#pCat'); cs.replaceChildren();
   CONFIG.categories.forEach(c => { const o = el('option', null, c); o.value = c; cs.appendChild(o); });
   if(state.cat !== '전체') cs.value = state.cat;
@@ -1006,11 +1048,11 @@ $('#fmPromo').onsubmit = async e => {
       doneBytes += promoFiles[i].size;
     }
     $('#pProgT').textContent = '마무리하는 중…';
-    const res = await run('createPromo', { year: y, month: m, category: $('#pCat').value, title: $('#pTitle').value,
-      desc: $('#pDesc').value, author: $('#pAuthor').value, passcode: pass, fileIds: ids });
+    const res = await run('createPromo', { year: y, month: m, week: Number($('#pWeek').value), category: $('#pCat').value, title: $('#pTitle').value,
+      desc: $('#pDesc').value, author: $('#pAuthor').value, passcode: pass, fileIds: ids, myToken: store.get('pushToken') });
     store.set('author', $('#pAuthor').value); store.set('pass', pass);
     $('#dlgPromo').close(); toast('홍보물을 올렸어요.');
-    state.ym = y + '-' + pad(m);
+    state.ym = y + '-' + pad(m); state.week = Number($('#pWeek').value);
     if(res && res.promo){ PROMOS.push(res.promo); render(); } else await load(true);
   }catch(ex){
     err.textContent = (ex && ex.message) ? ex.message.replace(/^Error:\s*/, '') : '올리기에 실패했습니다.';
@@ -1038,9 +1080,9 @@ const MOCK = (() => {
     [0,1,2,3].map(i => `<rect x="${70 + (i%2)*340}" y="${400 + Math.floor(i/2)*270}" width="320" height="250" rx="22" fill="#fff" opacity=".95"/><rect x="${95 + (i%2)*340}" y="${425 + Math.floor(i/2)*270}" width="130" height="130" rx="14" fill="${c1}" opacity=".18"/><rect x="${240 + (i%2)*340}" y="${440 + Math.floor(i/2)*270}" width="125" height="22" rx="6" fill="#333" opacity=".75"/><rect x="${240 + (i%2)*340}" y="${475 + Math.floor(i/2)*270}" width="90" height="16" rx="5" fill="#999"/><text x="${360 + (i%2)*340}" y="${615 + Math.floor(i/2)*270}" fill="#e03131" font-size="40" font-weight="900" font-family="sans-serif" text-anchor="end">${['3,800','4,500','2,900','3,400'][i]}원</text>`).join('') +
     `</svg>`);
   let promos = [
-    { id:'p1', createdAt:'2026-12-15T02:00:00Z', year:2026, month:12, category:'정기행사·갓세일', title:'12월 갓세일 POP · 가격표', author:'권혁준', desc:'A4 가로로 출력해서 행사 매대에 부착 부탁드립니다.',
+    { id:'p1', createdAt:'2026-12-15T02:00:00Z', year:2026, month:12, week:0, category:'정기행사·갓세일', title:'12월 갓세일 POP · 가격표', author:'권혁준', desc:'A4 가로로 출력해서 행사 매대에 부착 부탁드립니다.',
       files:[{ id:'pf1', name:'12월_갓세일_POP.pdf', size: 34600000, mime:'application/pdf' }, { id:'pf2', name:'12월_갓세일_가격표.pptx', size: 58200000, mime:'application/vnd.openxmlformats-officedocument.presentationml.presentation' }] },
-    { id:'p2', createdAt:'2026-12-10T02:00:00Z', year:2026, month:12, category:'사전예약', title:'크리스마스 케이크 사전예약 포스터', author:'신지영', desc:'',
+    { id:'p2', createdAt:'2026-12-10T02:00:00Z', year:2026, month:12, week:2, category:'사전예약', title:'크리스마스 케이크 사전예약 포스터', author:'신지영', desc:'',
       files:[{ id:'pf3', name:'케이크_사전예약_포스터.jpg', size: 4200000, mime:'image/jpeg' }] }
   ];
   let data = [
@@ -1058,8 +1100,9 @@ const MOCK = (() => {
     getPosts: async () => JSON.parse(JSON.stringify(data)),
     promoStart: async (pw, n, mi, sz) => { if(pw !== '1234') throw new Error('팀 비밀번호가 맞지 않습니다.'); window.__lastSize = sz; return { uploadId: 'u' + Math.random(), chunk: 8 * 1024 * 1024 }; },
     promoChunk: async (pw, u, off, b64) => { await new Promise(r => setTimeout(r, 150)); const n = atob(b64).length; window.__chunks = (window.__chunks || 0) + 1; return (off + n) >= (window.__lastSize || 0) ? { done: true, id: 'f' + Math.random().toString(36).slice(2) } : { done: false }; },
-    createPromo: async p => { const pr = { id: 'p' + Date.now(), createdAt: new Date().toISOString(), year: p.year, month: p.month, category: p.category, title: p.title, desc: p.desc, author: p.author, files: p.fileIds.map((id, i) => ({ id, name: 'upload' + (i+1) + '.pdf', size: 30000000, mime: 'application/pdf' })) }; promos.push(pr); return { ok: true, promo: JSON.parse(JSON.stringify(pr)) }; },
+    createPromo: async p => { const pr = { id: 'p' + Date.now(), createdAt: new Date().toISOString(), year: p.year, month: p.month, week: p.week || 0, category: p.category, title: p.title, desc: p.desc, author: p.author, files: p.fileIds.map((id, i) => ({ id, name: 'upload' + (i+1) + '.pdf', size: 30000000, mime: 'application/pdf' })) }; promos.push(pr); return { ok: true, promo: JSON.parse(JSON.stringify(pr)) }; },
     deletePromo: async id => { promos = promos.filter(x => x.id !== id); return { ok: true }; },
+    subscribe: async () => ({ ok: true }), unsubscribe: async () => ({ ok: true }),
     init: async () => ({ config: { teamName: 'GS25 영업1팀', categories: ['FF','신상품','정기행사·갓세일','프레시위크','사전예약','메이저데이','프로모션','점포공지','기타'] }, posts: JSON.parse(JSON.stringify(data)), promos: JSON.parse(JSON.stringify(promos)) }),
     getImageData: async () => { throw new Error('mock'); },
     uploadImage: async () => 'mockimg' + Math.random().toString(36).slice(2),
@@ -1090,6 +1133,95 @@ $('#btnInstall').onclick = async () => {
 if('serviceWorker' in navigator && location.protocol === 'https:'){
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
+
+/* ---------- 새 글 알림 ---------- */
+const FB_CONFIG = {
+  apiKey: 'AIzaSyCqKkWreZajcvS4A8VcVPO6lmzijVOAd7o',
+  authDomain: 'gs25-share.firebaseapp.com',
+  projectId: 'gs25-share',
+  storageBucket: 'gs25-share.firebasestorage.app',
+  messagingSenderId: '153795432266',
+  appId: '1:153795432266:web:42870405001e2bd49a3bb3'
+};
+const FB_VAPID = 'BEcq7VWRamKLjeQFO6c6i7wmJQTG81xvb2xh2ZYUW6oovozrypjBiyLfMJVL5hGSXuaq2MjdJwgmVtpzGGmQofY';
+const FB_SDK = 'https://www.gstatic.com/firebasejs/10.14.1/';
+const IS_STANDALONE = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const PUSH_OK = location.protocol === 'https:' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const BELL_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9.5a6 6 0 0 1 12 0c0 4.5 1.8 6.2 2.5 7H3.5c.7-.8 2.5-2.5 2.5-7z"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg>';
+const BELL_ON = '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.8a6.7 6.7 0 0 0-6.7 6.7c0 4.2-1.6 5.7-2.3 6.5a1 1 0 0 0 .7 1.7h16.6a1 1 0 0 0 .7-1.7c-.7-.8-2.3-2.3-2.3-6.5A6.7 6.7 0 0 0 12 2.8z"/><path fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" d="M10 20a2.2 2.2 0 0 0 4 0"/></svg>';
+const pushOn = () => PUSH_OK && Notification.permission === 'granted' && !!store.get('pushToken');
+let fbMsg = null;
+const loadJs = src => new Promise((ok, no) => {
+  const s = document.createElement('script'); s.src = src; s.onload = ok;
+  s.onerror = () => no(new Error('알림 기능을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'));
+  document.head.appendChild(s);
+});
+async function fbMessaging(){
+  if(fbMsg) return fbMsg;
+  if(!window.firebase || !firebase.messaging){ await loadJs(FB_SDK + 'firebase-app-compat.js'); await loadJs(FB_SDK + 'firebase-messaging-compat.js'); }
+  if(!firebase.apps.length) firebase.initializeApp(FB_CONFIG);
+  fbMsg = firebase.messaging();
+  fbMsg.onMessage(m => {   // 앱을 보고 있을 때 온 알림은 화면 안에서 알려주고 목록 새로고침
+    const n = m.notification || {};
+    toast((n.title || '새 글') + (n.body ? ' — ' + n.body : ''), 4000);
+    load(true);
+  });
+  return fbMsg;
+}
+async function getPushToken(){
+  const reg = await navigator.serviceWorker.register('sw.js');
+  await navigator.serviceWorker.ready;
+  return (await fbMessaging()).getToken({ vapidKey: FB_VAPID, serviceWorkerRegistration: reg });
+}
+const deviceName = () => IS_IOS ? 'iPhone' : /Android/i.test(UA) ? 'Android' : 'PC';
+function bellUI(){
+  const b = $('#btnBell'), on = pushOn();
+  b.classList.toggle('on', on);
+  b.innerHTML = on ? BELL_ON : BELL_OFF;
+  b.setAttribute('aria-label', on ? '알림 켜짐' : '알림 받기');
+  b.title = on ? '알림 켜짐' : '새 글 알림 받기';
+}
+async function turnOnPush(){
+  if(IS_IOS && !IS_STANDALONE){ toast('아이폰은 사파리 공유 버튼 → [홈 화면에 추가] 후, 홈 화면 아이콘으로 열어서 켜주세요.', 6000); return; }
+  if(!PUSH_OK){ toast('이 브라우저는 알림을 지원하지 않아요. 크롬에서 열어주세요.', 4000); return; }
+  if(Notification.permission === 'denied'){ toast('알림이 차단돼 있어요. 휴대폰 설정 → 알림에서 이 앱(사이트)을 허용해 주세요.', 5000); return; }
+  const b = $('#btnBell'); b.disabled = true;
+  try{
+    const perm = await Notification.requestPermission();
+    if(perm !== 'granted'){ toast('알림을 허용해야 받을 수 있어요.'); return; }
+    const token = await getPushToken();
+    if(!token) throw new Error('알림 등록에 실패했어요. 잠시 후 다시 눌러주세요.');
+    await run('subscribe', token, store.get('author'), deviceName());
+    store.set('pushToken', token);
+    toast('알림을 켰어요. 팀원이 새 글을 올리면 알려드릴게요.', 3000);
+  }catch(e){
+    toast((e && e.message) ? e.message.replace(/^.*?:\s*(?=[가-힣])/, '') : '알림 등록에 실패했어요.', 4000);
+  }finally{ b.disabled = false; bellUI(); }
+}
+async function turnOffPush(){
+  const t = store.get('pushToken');
+  store.set('pushToken', ''); bellUI();
+  try{ await run('unsubscribe', t); }catch(e){}
+  try{ await (await fbMessaging()).deleteToken(); }catch(e){}
+  toast('알림을 껐어요.');
+}
+let offArmed = 0;
+$('#btnBell').onclick = () => {
+  if(!pushOn()) return turnOnPush();
+  if(Date.now() - offArmed < 3000){ offArmed = 0; return turnOffPush(); }
+  offArmed = Date.now(); toast('알림 켜져 있어요. 끄려면 한 번 더 누르세요.', 3000);
+};
+if(!IN_KAKAO){ $('#btnBell').hidden = false; bellUI(); }
+// 켜둔 기기는 들어올 때마다 등록 정보를 갱신 (토큰이 바뀌는 경우 대비)
+if(pushOn()) setTimeout(async () => {
+  try{
+    const t = await getPushToken();
+    if(t && (t !== store.get('pushToken') || !sessionStorage.getItem('pushSynced'))){
+      await run('subscribe', t, store.get('author'), deviceName());
+      store.set('pushToken', t); sessionStorage.setItem('pushSynced', '1');
+    }
+  }catch(e){}
+}, 2500);
 </script>
 </body>
 </html>

@@ -235,10 +235,6 @@
         <select id="selMonth" class="month" aria-label="월 선택"></select>
       </div>
     </div>
-    <div class="tabs" id="mainTabs" role="tablist">
-      <button type="button" data-tab="notice" class="on" role="tab">안내문</button>
-      <button type="button" data-tab="promo" role="tab">홍보물</button>
-    </div>
     <div class="search" id="searchBox">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
       <input id="q" type="search" placeholder="상품명·제목·등록자로 검색" autocomplete="off" enterkeyhint="search">
@@ -746,6 +742,7 @@ function openFromLink(){
   if(!OPEN_ID) return;
   const [kind, id] = OPEN_ID.split(':'); OPEN_ID = null;
   try{ history.replaceState(null, '', location.pathname); }catch(e){}
+  if(kind === 'promo') return;
   const p = (kind === 'promo' ? PROMOS : POSTS).find(x => String(x.id) === id);
   if(!p){ toast('삭제됐거나 찾을 수 없는 글이에요.'); return; }
   state.tab = kind === 'promo' ? 'promo' : 'notice'; state.ym = ymOf(p); state.week = kind === 'promo' ? 0 : (p.week || 0);
@@ -771,7 +768,7 @@ function openUp(){
   pickedFiles = []; $('#fImg').value = ''; $('#dropPrev').replaceChildren(); $('#dropTxt').textContent = IMG_HINT;
   $('#dlgUp').showModal();
 }
-$('#btnOpen').onclick = () => state.tab === 'promo' ? openPromoUp() : openUp();
+$('#btnOpen').onclick = () => openUp();
 $('#fText').addEventListener('input', updateBytes);
 $('#drop').onclick = () => $('#fImg').click();
 $('#fImg').onchange = e => setNoticeImages([...e.target.files]);
@@ -1031,18 +1028,15 @@ function routeFiles(files){
   if(d && d.id === 'dlgPromo') return addPromoFiles(files);
   if(d && d.id === 'dlgUp') return setNoticeImages([...pickedFiles, ...files]);
   if(d) return;
-  if(state.tab === 'promo'){ openPromoUp(); addPromoFiles(files); }
-  else {
-    const imgs = files.filter(f => /^image\//.test(f.type));
-    if(!imgs.length){ toast('안내문에는 이미지만 올릴 수 있어요. PDF·PPT는 홍보물 탭에 올려주세요.', 3500); return; }
-    openUp(); setNoticeImages(imgs);
-  }
+  const imgs = files.filter(f => /^image\//.test(f.type));
+  if(!imgs.length){ toast('안내문에는 이미지(JPG·PNG)만 올릴 수 있어요.', 3500); return; }
+  openUp(); setNoticeImages(imgs);
 }
 document.addEventListener('dragenter', e => {
   if(!hasFiles(e)) return;
   e.preventDefault(); dragDepth++;
   const d = openDialog();
-  dropAll.firstChild.textContent = d ? '놓으면 파일이 추가돼요' : state.tab === 'promo' ? '놓으면 홍보물 올리기 창이 열려요' : '놓으면 안내문 올리기 창이 열려요';
+  dropAll.firstChild.textContent = d ? '놓으면 이미지가 추가돼요' : '놓으면 안내문 올리기 창이 열려요';
   dropAll.classList.add('on');
   ['#pDrop', '#drop'].forEach(q => $(q) && $(q).classList.add('over'));
 });
@@ -1154,7 +1148,7 @@ document.querySelectorAll('#mainTabs button').forEach(b => b.onclick = () => {
   state.ym = months().find(ym => DATA().some(p => ymOf(p) === ym)) || months()[0];
   state.week = 0; render(); window.scrollTo(0, 0);
 });
-if(store.get('tab') === 'promo') state.tab = 'promo';
+
 
 /* ---------- 미리보기용 (구글 밖에서 열었을 때만) ---------- */
 const MOCK = (() => {
